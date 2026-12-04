@@ -261,6 +261,32 @@ async function loadState(w){
     }catch(e){status('Saved on this device only')}
   }
 }
+/* keep highlights when a comment is edited: words that stay keep their colour, wherever they move to */
+function hlRemap(a,b,list){
+  const n=a.length,m=b.length,map=new Int32Array(n).fill(-1);
+  let p=0;while(p<n&&p<m&&a[p]===b[p]){map[p]=p;p++}
+  let q=0;while(q<n-p&&q<m-p&&a[n-1-q]===b[m-1-q]){map[n-1-q]=m-1-q;q++}
+  const A=a.slice(p,n-q),B=b.slice(p,m-q),N=A.length,M=B.length;
+  if(N&&M&&N*M<=4e6){
+    const W=M+1,L=new Uint16Array((N+1)*W);
+    for(let i=N-1;i>=0;i--)for(let j=M-1;j>=0;j--)L[i*W+j]=A[i]===B[j]?L[(i+1)*W+j+1]+1:Math.max(L[(i+1)*W+j],L[i*W+j+1]);
+    let i=0,j=0;while(i<N&&j<M){if(A[i]===B[j]){map[p+i]=p+j;i++;j++}else if(L[(i+1)*W+j]>=L[i*W+j+1])i++;else j++}
+  }
+  const out=[];
+  for(const r of list||[]){
+    let s=-1,e=-1;
+    for(let k=r[0];k<r[1]&&k<n;k++)if(map[k]>=0){if(s<0)s=map[k];e=map[k]+1}
+    if(s>=0&&e>s)out.push([s,e,r[2]|0]);
+  }
+  return out;
+}
+function hlKeep(id,before){
+  const k='a:'+id,after=val(id);
+  if(!hlData[k]||after===before)return;
+  hlData=Object.assign({},hlData);
+  const list=hlRemap(before||'',after||'',hlData[k]);
+  if(list.length)hlData[k]=list;else delete hlData[k];
+}
 function openEditor(id){
   const box=document.querySelector(`[data-box="${CSS.escape(id)}"]`);if(!box||box.querySelector('textarea'))return;
   const p=box.querySelector('p');
@@ -356,9 +382,9 @@ document.addEventListener('click',async e=>{
   if(b){try{await navigator.clipboard.writeText(val(b.dataset.copy)||'');b.textContent='Copied'}catch(err){b.textContent='Select text to copy'}setTimeout(()=>b.textContent='Copy',1600);return}
   const ed=e.target.closest('[data-edit]');if(ed){openEditor(ed.dataset.edit);return}
   const sv=e.target.closest('[data-save]');if(sv){const id=sv.dataset.save;const t=sv.closest('.abox').querySelector('textarea').value.trim();
-    const before=val(id);if(!t||t===texts[id])delete edits[id];else edits[id]=t;if(val(id)!==before&&hlData['a:'+id]){hlData=Object.assign({},hlData);delete hlData['a:'+id]}closeEditor(id);persist();return}
+    const before=val(id);if(!t||t===texts[id])delete edits[id];else edits[id]=t;hlKeep(id,before);closeEditor(id);persist();return}
   const cn=e.target.closest('[data-cancel]');if(cn){closeEditor(cn.dataset.cancel);return}
-  const rs=e.target.closest('[data-reset]');if(rs){const id=rs.dataset.reset;delete edits[id];if(hlData['a:'+id]){hlData=Object.assign({},hlData);delete hlData['a:'+id]}closeEditor(id);persist();return}
+  const rs=e.target.closest('[data-reset]');if(rs){const id=rs.dataset.reset;const before=val(id);delete edits[id];hlKeep(id,before);closeEditor(id);persist();return}
   const a=e.target.closest('.hideans .ans');if(a)a.classList.toggle('shown');
 });
 document.addEventListener('change',e=>{
