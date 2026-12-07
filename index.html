@@ -222,8 +222,10 @@ const ansBox=(id,orig,cls='ans')=>{texts[id]=orig;return `<div class="abox" data
 const qa=(q,id)=>`<div class="q"><p class="qt" data-hl="${esc('q:'+id)}">${esc(q.q)}</p>${q.ref?`<p class="qr">${esc(q.ref)}</p>`:''}${q.verse?`<p class="verse" data-hl="${esc('qv:'+id)}">${esc(q.verse)}</p>`:''}${ansBox(id,q.answer)}${actions(id)}</div>`;
 /* workbook pictures, built into this page so they show on the iPad */
 const PICS=(()=>{try{return JSON.parse(document.getElementById('embeddedPics').textContent)||{}}catch(e){return {}}})();
-const picsFor=slot=>((cur&&PICS[cur.id])||[]).filter(p=>p.slot===slot);
-const fig=(p,cls='pic')=>`<figure class="${cls}"><button type="button" class="zoom" data-zoom="${esc(p.k)}" aria-label="Enlarge picture"><img src="${p.src}" alt="${esc(p.alt||p.cap||'Picture from the workbook')}" width="${esc(p.w)}" height="${esc(p.h)}" loading="lazy" decoding="async"></button>${p.cap?`<figcaption>${esc(p.cap)}</figcaption>`:''}</figure>`;
+/* newer weeks list their pictures in the week itself (web addresses on wol.jw.org); the iPad copy saves them for offline use */
+const picsOf=w=>(w&&(PICS[w.id]||(Array.isArray(w.pics)?w.pics.map(p=>Object.assign({},p,{src:p.src||p.url})):null)))||[];
+const picsFor=slot=>picsOf(cur).filter(p=>p.slot===slot);
+const fig=(p,cls='pic')=>`<figure class="${cls}"><button type="button" class="zoom" data-zoom="${esc(p.k)}" aria-label="Enlarge picture"><img src="${esc(p.src)}" onerror="var f=this.closest('figure');if(f)f.remove()" alt="${esc(p.alt||p.cap||'Picture from the workbook')}" width="${esc(p.w)}" height="${esc(p.h)}" loading="lazy" decoding="async"></button>${p.cap?`<figcaption>${esc(p.cap)}</figcaption>`:''}</figure>`;
 const NOTE='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>';
 const ICON={
   tr:'<path d="M7 4h10l4 5.5L12 21 3 9.5z"/><path d="M3 9.5h18M9.5 4 8 9.5 12 21l4-11.5L14.5 4M8 9.5 12 4l4 5.5"/>',
@@ -349,7 +351,7 @@ lb.addEventListener('click',()=>{lb.hidden=true});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')lb.hidden=true});
 document.addEventListener('click',e=>{
   const z=e.target.closest&&e.target.closest('[data-zoom]');if(!z)return;
-  const p=Object.values(PICS).flat().find(x=>x.k===z.dataset.zoom);if(!p)return;
+  const p=Object.values(PICS).flat().concat(picsOf(cur)).find(x=>x.k===z.dataset.zoom);if(!p)return;
   const im=lb.querySelector('img');im.src=p.src;im.alt=p.alt||p.cap||'';lb.querySelector('p').textContent=p.cap||'';lb.hidden=false;
 });
 
@@ -708,6 +710,9 @@ main.swipeL{animation:swL .28s ease-out}main.swipeR{animation:swR .28s ease-out}
 (function(){var p=document.getElementById('netpill'),s=p.querySelector('span'),t=null;
 function show(){var on=navigator.onLine;p.classList.toggle('off',!on);s.textContent=on?'Online \u00b7 up to date':'Offline mode \u00b7 everything is saved on this iPad';p.classList.remove('fade');clearTimeout(t);if(on)t=setTimeout(function(){p.classList.add('fade')},4000);}
 addEventListener('online',show);addEventListener('offline',show);show();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});})();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
+/* newer weeks link to their workbook pictures on wol.jw.org: fetch them while online so the offline helper saves them on this iPad */
+try{if(navigator.onLine&&'serviceWorker' in navigator){var urls=[];JSON.parse(document.getElementById('embeddedWeeks').textContent).forEach(function(w){(w.pics||[]).forEach(function(p){if(p.url)urls.push(p.url)})});navigator.serviceWorker.ready.then(function(){urls.forEach(function(u){fetch(u,{mode:'no-cors'}).catch(function(){})})})}}catch(e){}
+})();
 </script>
 </body></html>

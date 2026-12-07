@@ -38,7 +38,10 @@ TAIL='''<div id="netpill" aria-live="polite"><i></i><span></span></div>
 (function(){var p=document.getElementById('netpill'),s=p.querySelector('span'),t=null;
 function show(){var on=navigator.onLine;p.classList.toggle('off',!on);s.textContent=on?'Online \\u00b7 up to date':'Offline mode \\u00b7 everything is saved on this iPad';p.classList.remove('fade');clearTimeout(t);if(on)t=setTimeout(function(){p.classList.add('fade')},4000);}
 addEventListener('online',show);addEventListener('offline',show);show();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});})();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
+/* newer weeks link to their workbook pictures on wol.jw.org: fetch them while online so the offline helper saves them on this iPad */
+try{if(navigator.onLine&&'serviceWorker' in navigator){var urls=[];JSON.parse(document.getElementById('embeddedWeeks').textContent).forEach(function(w){(w.pics||[]).forEach(function(p){if(p.url)urls.push(p.url)})});navigator.serviceWorker.ready.then(function(){urls.forEach(function(u){fetch(u,{mode:'no-cors'}).catch(function(){})})})}}catch(e){}
+})();
 </script>
 '''
 i=h.rindex('</body>');h=h[:i]+TAIL+h[i:]
