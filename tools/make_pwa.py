@@ -47,6 +47,11 @@ open('pwa/index.html','w',encoding='utf-8').write(h)
 json.dump(idx,open('pwa/weeks/index.json','w'),ensure_ascii=False)
 for w in wk: json.dump(w,open(f"pwa/weeks/{w['id']}.json",'w'),ensure_ascii=False)
 ver=hashlib.sha1(h.encode()).hexdigest()[:10]
-open('pwa/sw.js','w').write(open('tools/sw.template.js').read().replace('__VER__',ver))
+# workbook pictures are separate files next to the page (pics/), saved on the iPad by the offline helper
+pics=sorted(f for f in os.listdir('pics') if f.lower().endswith(('.jpg','.jpeg','.png','.webp'))) if os.path.isdir('pics') else []
+os.makedirs('pwa/pics',exist_ok=True)
+for f in pics: shutil.copy('pics/'+f,'pwa/pics/'+f)
+ver=hashlib.sha1((h+'|'.join(pics)).encode()).hexdigest()[:10]
+open('pwa/sw.js','w').write(open('tools/sw.template.js').read().replace('__VER__',ver).replace('__PICS__',json.dumps(['./pics/'+f for f in pics])))
 for f in ('manifest.webmanifest','icon-180.png','icon-512.png','.nojekyll'):shutil.copy('tools/'+f,'pwa/'+f)
-print('built',len(h)//1024,'KB | weeks:',[w['id'] for w in wk],'| cache',ver)
+print('built',len(h)//1024,'KB | weeks:',[w['id'] for w in wk],'| pictures:',len(pics),'| cache',ver)

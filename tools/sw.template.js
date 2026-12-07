@@ -2,8 +2,9 @@
 // Offline (or very slow wifi): opens the copy saved on this iPad.
 const CACHE = 'mw-__VER__';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-512.png', './weeks/index.json'];
+const PICS = __PICS__; // every workbook picture, saved for offline use
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE).then(() => Promise.all(PICS.map(u => c.add(u).catch(() => {}))))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('mw-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
