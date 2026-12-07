@@ -663,6 +663,46 @@ hlBar.querySelectorAll('.sw').forEach(b => b.addEventListener('click', hlPick));
 </body>
 </html>
 
+<style>
+#swipeToast{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.96);z-index:98;background:rgba(43,58,66,.92);color:#fff;font:600 18px/1.3 system-ui,sans-serif;padding:14px 22px;border-radius:14px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;text-align:center}
+#swipeToast.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#swipeToast small{display:block;font-weight:500;font-size:14px;opacity:.8;margin-top:3px}
+main.swipeL{animation:swL .28s ease-out}main.swipeR{animation:swR .28s ease-out}
+@keyframes swL{from{transform:translateX(40px);opacity:.3}to{transform:none;opacity:1}}
+@keyframes swR{from{transform:translateX(-40px);opacity:.3}to{transform:none;opacity:1}}
+</style>
+<div id="swipeToast" aria-live="polite"></div>
+<script>
+/* swipe left or right anywhere on the page to change weeks (left = next week, right = previous week) */
+(function swipeWeek(){
+  var sx=0,sy=0,st=0,ok=false,toastT=null;
+  var skip='input,textarea,select,[contenteditable="true"],.ed,#lb,.appbar';
+  document.addEventListener('touchstart',function(e){
+    ok=false;if(e.touches.length!==1)return;
+    if(e.target.closest&&e.target.closest(skip))return;
+    var t=e.touches[0];sx=t.clientX;sy=t.clientY;st=Date.now();ok=true;
+  },{passive:true,capture:true});
+  document.addEventListener('touchmove',function(e){if(e.touches.length!==1)ok=false},{passive:true,capture:true});
+  document.addEventListener('touchend',function(e){
+    if(!ok)return;ok=false;
+    var t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy,dt=Date.now()-st;
+    if(dt>450||Math.abs(dx)<70||Math.abs(dx)<Math.abs(dy)*2)return;
+    var s=window.getSelection&&window.getSelection();if(s&&!s.isCollapsed&&String(s).trim())return;
+    var sel=document.getElementById('week');if(!sel||sel.options.length<2)return;
+    var opts=[].slice.call(sel.options).map(function(o){return o.value}).sort(); /* oldest first */
+    var i=opts.indexOf(sel.value);if(i<0)return;
+    var j=dx<0?i+1:i-1;
+    var toast=document.getElementById('swipeToast');
+    function say(a,b){toast.innerHTML=a+(b?'<small>'+b+'</small>':'');toast.classList.add('on');clearTimeout(toastT);toastT=setTimeout(function(){toast.classList.remove('on')},1100)}
+    if(j<0){say('This is the earliest week');return}
+    if(j>=opts.length){say('This is the newest week','Next week arrives Saturday evening');return}
+    sel.value=opts[j];sel.dispatchEvent(new Event('change',{bubbles:true}));
+    var m=document.querySelector('main');if(m){m.classList.remove('swipeL','swipeR');void m.offsetWidth;m.classList.add(dx<0?'swipeL':'swipeR')}
+    window.scrollTo({top:0});
+    say(sel.options[sel.selectedIndex].text);
+  },{passive:true,capture:true});
+})();
+</script>
 <div id="netpill" aria-live="polite"><i></i><span></span></div>
 <script>
 (function(){var p=document.getElementById('netpill'),s=p.querySelector('span'),t=null;
