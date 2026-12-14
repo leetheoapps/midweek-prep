@@ -46,6 +46,10 @@ try{if(navigator.onLine&&'serviceWorker' in navigator){var urls=[];JSON.parse(do
 '''
 i=h.rindex('</body>');h=h[:i]+TAIL+h[i:]
 os.makedirs('pwa/weeks',exist_ok=True)
+# Safety check: home-screen settings must sit inside <head>, or Safari makes a plain bookmark instead of an app.
+_e=re.search(r'</head\s*>',h,re.I)
+for _k in ('apple-mobile-web-app-capable','rel="manifest"','apple-touch-icon'):
+    assert _e and 0<=h.find(_k)<_e.start(), 'STOP: '+_k+' is missing or outside <head>; Safari will not install this as an app'
 open('pwa/index.html','w',encoding='utf-8').write(h)
 json.dump(idx,open('pwa/weeks/index.json','w'),ensure_ascii=False)
 for w in wk: json.dump(w,open(f"pwa/weeks/{w['id']}.json",'w'),ensure_ascii=False)
