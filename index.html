@@ -204,7 +204,7 @@ mark.uh.c1{background:#b5e39a}mark.uh.c2{background:#9fd8f8}mark.uh.c3{backgroun
 <section class="wrap pagehead">
   <h1 id="title">Midweek Meeting Prep</h1>
   <p class="reading" id="sub">Loading this week’s meeting…</p>
-  <div class="meta"><span id="meta"></span><a id="wb" href="#" target="_blank" rel="noopener">Open workbook on wol.jw.org</a><span id="save" role="status"></span></div>
+  <div class="meta"><span id="meta"></span><a id="wb" href="#" target="_blank" rel="noopener">Open workbook on wol.jw.org</a><button id="asgBtn" type="button">Assignments</button><span id="save" role="status"></span></div>
 </section>
 <main class="wrap" id="main"><div class="empty">Loading…</div></main>
 <footer class="wrap" id="foot"></footer>
@@ -346,7 +346,7 @@ async function render(w){
   <section id="treasures">${songLine(`<span class="sg">Song ${esc(w.songs.opening)}</span> and Prayer <span class="bar">|</span> Opening Comments <span class="mi-n">(1 min.)</span>`)}${secHead('tr','TREASURES FROM GOD’S WORD')}${picsFor('lead').map(x=>fig(x,'pic lead')).join('')}${by('treasures').map(p=>partHTML(p,'tr')).join('')}</section>
   <section id="ministry">${secHead('mi','APPLY YOURSELF TO THE FIELD MINISTRY')}${by('ministry').map(p=>partHTML(p,'mi')).join('')}</section>
   <section id="living">${secHead('li','LIVING AS CHRISTIANS')}${songLine(`<span class="sg">Song ${esc(w.songs.middle)}</span>`)}${by('living').map(p=>partHTML(p,'li')).join('')}${cbs}${songLine(`Concluding Comments <span class="mi-n">(3 min.)</span> <span class="bar">|</span> <span class="sg">Song ${esc(w.songs.closing)}</span> and Prayer`)}</section>`;
-  hlPaintAll($('main'));
+  hlPaintAll($('main'));try{asgPaint()}catch(e){}
   $('foot').textContent=`${w.verified} Prepared ${w.preparedOn}. Answers are preparation help; the workbook and the publications on wol.jw.org are the source.`;
 }
 /* tap a picture to see it full screen */
@@ -362,7 +362,7 @@ document.addEventListener('click',e=>{
 });
 
 /* weeks come from the app's database (works everywhere, including iPad Safari); the files are a backup */
-const dbWeeks={};try{for(const w of JSON.parse(document.getElementById('embeddedWeeks').textContent))dbWeeks[w.id]=w}catch(e){}
+const dbWeeks={};try{for(const w of JSON.parse(document.getElementById('embeddedWeeks').textContent))dbWeeks[w.id]=w}catch(e){}window.MWAPP={esc,store,dbWeeks,get cur(){return cur},get weeks(){return weeks}};
 async function getWeek(id){
   if(dbWeeks[id])return dbWeeks[id];
   const r=await fetch('weeks/'+id+'.json');if(!r.ok)throw 0;return r.json();
@@ -690,6 +690,406 @@ hlBar.querySelectorAll('.sw').forEach(b => b.addEventListener('click', hlPick));
 </html>
 
 <style>
+/* assignments: who has each part */
+#asgBtn{font-size:14px;font-weight:600;min-height:34px}
+.who{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:8px 0 2px;font-size:17px;font-weight:600;color:var(--ink)}
+.who .who-l{font-size:12.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--sc,var(--soft));background:var(--sb,transparent);border-radius:7px;padding:3px 8px}
+.who.me .who-n{background:#fff1a8;color:#3d3200;border-radius:6px;padding:0 6px}
+.who-row{display:flex;flex-wrap:wrap;gap:4px 18px;margin:-4px 0 14px;font-size:15.5px;color:var(--soft)}
+.who-row b{color:var(--ink);font-weight:600}
+.who-row b.me{background:#fff1a8;color:#3d3200;border-radius:6px;padding:0 5px}
+#asg{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(env(safe-area-inset-top) + 18px) 12px calc(env(safe-area-inset-bottom) + 24px)}
+#asg[hidden]{display:none}
+.asg-card{background:var(--bg);color:var(--ink);width:100%;max-width:640px;border-radius:18px;box-shadow:0 12px 40px rgba(0,0,0,.3);padding:18px 18px 16px}
+.asg-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.asg-top h2{margin:0;font-size:22px}
+.asg-pick{display:flex;align-items:center;justify-content:center;gap:10px;margin:14px 0 6px;min-height:52px;border-radius:12px;border:2px dashed var(--line);font-weight:700;font-size:17px;cursor:pointer;color:var(--link)}
+.asg-pick input{position:absolute;width:1px;height:1px;opacity:0}
+.asg-pick.busy{pointer-events:none;opacity:.6}
+.asg-st{margin:6px 2px 10px;font-size:15px;color:var(--soft);min-height:1.2em}
+.asg-st.ok{color:#2f7d4a}.asg-st.warn{color:#a55b00}
+.asg-bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:0 2px 10px}
+.asg-bar i{display:block;height:100%;width:0;background:var(--link);transition:width .3s}
+.asg-wk{border-top:1px solid var(--line);padding:12px 0 4px}
+.asg-wk h3{margin:2px 0 2px;font-size:18px}
+.asg-note{margin:0 0 6px;font-size:14px;color:var(--soft)}
+.asg-f{display:block;margin:10px 0}
+.asg-f span{display:block;font-size:13.5px;font-weight:600;color:var(--soft);margin-bottom:4px}
+.asg-f input{width:100%;box-sizing:border-box;font:inherit;font-size:17px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.asg-f input.got{border-color:#62a87a;background:rgba(98,168,122,.08)}
+.asg-foot{display:flex;gap:10px;justify-content:flex-end;padding-top:12px;border-top:1px solid var(--line);margin-top:8px;flex-wrap:wrap}
+.asg-foot .pri{background:var(--link);color:#fff;border-color:var(--link);font-weight:700}
+.asg-foot .clr{margin-right:auto;color:#a33}
+.asg-raw{margin-top:8px;font-size:14px;color:var(--soft)}
+.asg-raw pre{white-space:pre-wrap;font-size:12.5px;max-height:220px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;user-select:text;-webkit-user-select:text}
+@media print{#asgBtn{display:none}}
+</style>
+<div id="asg" hidden role="dialog" aria-modal="true" aria-label="Assignments">
+  <div class="asg-card">
+    <div class="asg-top"><h2>Assignments</h2><button type="button" data-asg="close" aria-label="Close">✕</button></div>
+    <label class="asg-pick" id="asgPick">📷 Read a schedule screenshot<input type="file" accept="image/*" id="asgFile"></label>
+    <div class="asg-bar" id="asgBar" hidden><i></i></div>
+    <p class="asg-st" id="asgSt">Pick a screenshot of the meeting schedule, or type the names below.</p>
+    <div id="asgWeeks"></div>
+    <details class="asg-raw" id="asgRaw" hidden><summary>What I read in the picture</summary><pre></pre></details>
+    <div class="asg-foot"><button type="button" class="clr" data-asg="clear">Clear names</button><button type="button" data-asg="close">Cancel</button><button type="button" class="pri" data-asg="save">Save names</button></div>
+  </div>
+</div>
+<script>
+/* Midweek assignments: turn the words read from a schedule screenshot into names for each part.
+   Pure functions, so they can be tested outside the page. */
+var ASGCORE = (function(){
+  var MONTHS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+  var MON_RE = '(JANUARY|FEBRUARY|MARCH|APRIL|MAY|JUNE|JULY|AUGUST|SEPTEMBER|OCTOBER|NOVEMBER|DECEMBER|JAN|FEB|MAR|APR|JUN|JUL|AUG|SEPT|SEP|OCT|NOV|DEC)';
+  var HEAD_RE = new RegExp('\\b' + MON_RE + '\\.?\\s*(\\d{1,2})\\s*[-\\u2013\\u2014~]\\s*(?:' + MON_RE + '\\.?\\s*)?(\\d{1,2})\\b');
+  var LABELS = /\b(student|assistant|conductor|reader|householder|prayer|chairman|counse(?:l)?or|main\s+hall|auxiliary\s+classroom|aux\.?\s+classroom|classroom|hall|speaker|interview(?:er|ee)?|opening|closing|comments?)\b\s*\/?\s*/gi;
+
+  function median(a){ if(!a.length) return 12; var s = a.slice().sort(function(x,y){return x-y}); return s[Math.floor(s.length/2)]; }
+  function clean(t){ return String(t||'').replace(/[\u2018\u2019\u201B`]/g,"'").replace(/[\u201C\u201D]/g,'"').replace(/[\u2013\u2014]/g,'-'); }
+
+  /* words [{text,x0,y0,x1,y1}] -> rows [{y, x0, segs:[{text,x0,x1}], text}] */
+  function rows(words, pageW){
+    words = words.filter(function(w){ return w && String(w.text||'').trim(); });
+    var mh = median(words.map(function(w){ return w.y1 - w.y0; }));
+    var ws = words.map(function(w){ return {t: clean(w.text).trim(), x0: w.x0, x1: w.x1, yc: (w.y0 + w.y1) / 2}; })
+                  .sort(function(a,b){ return a.yc - b.yc; });
+    var out = [];
+    ws.forEach(function(w){
+      var r = out.length ? out[out.length-1] : null;
+      if (r && Math.abs(w.yc - r.yc) < mh * 0.6){ r.w.push(w); r.yc = (r.yc * (r.w.length-1) + w.yc) / r.w.length; }
+      else out.push({yc: w.yc, w: [w]});
+    });
+    var W = pageW || Math.max.apply(null, ws.map(function(w){ return w.x1; }).concat([1]));
+    return out.map(function(r){
+      r.w.sort(function(a,b){ return a.x0 - b.x0; });
+      var segs = [], cur = null;
+      r.w.forEach(function(w){
+        if (cur && w.x0 - cur.x1 < mh * 1.5){ cur.text += ' ' + w.t; cur.x1 = w.x1; }
+        else { cur = {text: w.t, x0: w.x0, x1: w.x1}; segs.push(cur); }
+      });
+      return {y: r.yc, x0: segs[0].x0, segs: segs, text: segs.map(function(s){ return s.text; }).join('  '), right: segs[0].x0 > W * 0.45, h: mh};
+    });
+  }
+
+  function mondayOf(d){ d = new Date(d.getFullYear(), d.getMonth(), d.getDate()); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; }
+  function iso(d){ return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+  function weekFromHeader(text, refId){
+    var m = clean(text).toUpperCase().match(HEAD_RE); if (!m) return null;
+    var mon = MONTHS.indexOf(m[1].slice(0,3)), day = +m[2]; if (mon < 0 || day < 1 || day > 31) return null;
+    var ref = refId ? new Date(+refId.slice(0,4), +refId.slice(5,7)-1, +refId.slice(8,10)) : new Date();
+    var best = null;
+    [-1,0,1].forEach(function(k){
+      var d = new Date(ref.getFullYear() + k, mon, day);
+      if (!best || Math.abs(d - ref) < Math.abs(best - ref)) best = d;
+    });
+    return iso(mondayOf(best));
+  }
+
+  function words3(s){ return clean(s).toLowerCase().replace(/\(\d+\s*min\.?\)?/g,'').match(/[a-z']{3,}/g) || []; }
+  function titleScore(a, b){
+    var A = words3(a), B = words3(b); if (!B.length) return 0;
+    var hit = B.filter(function(w){ return A.indexOf(w) >= 0; }).length;
+    return hit / B.length;
+  }
+
+  function cleanName(s){
+    s = clean(s)
+      .replace(/\(\s*\d+\s*min\.?\s*\)?/gi, ' ')
+      .replace(/\b\d{1,2}\s*[:.]\s*\d\d\b/g, ' ')
+      .replace(/\bsong\s*\d+\b/gi, ' ')
+      .replace(LABELS, ' ')
+      .replace(/[|:;_=~*#•·]+/g, ' ')
+      .replace(/\b\d+\b/g, ' ')
+      .replace(/\s*\/\s*/g, ' / ')
+      .replace(/\s+/g, ' ').trim()
+      .replace(/^[\/,.\-'\s]+|[\/,.\-'\s]+$/g, '');
+    /* names are words that start with a capital letter; drop leftover lowercase scraps */
+    var parts = s.split(' / ').map(function(p){
+      var ws = p.split(' ').filter(function(w){ return /^[A-Z\u00C0-\u024F][A-Za-z\u00C0-\u024F.'\-]*$/.test(w); });
+      return ws.join(' ');
+    }).filter(Boolean);
+    return parts.join(' / ');
+  }
+
+  /* text to the right of the part's title, or after the label on the same piece */
+  function nameFrom(row, idx){
+    var after = row.segs.slice(idx + 1).map(function(s){ return s.text; }).join(' ');
+    var own = row.segs[idx] ? row.segs[idx].text : '';
+    var tail = '';
+    var m = own.match(/min\.?\s*\)\s*(.*)$/i); if (m) tail = m[1];
+    var lab = own.match(/(?:chairman|prayer|conductor\s*\/\s*reader|student\s*\/\s*assistant|student|conductor|reader)\s*:\s*(.*)$/i); if (lab) tail = lab[1];
+    return cleanName(tail + ' ' + after);
+  }
+
+  /* parts: [{n,title,kind}] for the week if known */
+  function classify(row, parts, state){
+    var t = clean(row.text).toLowerCase();
+    var segIdx = function(re){ for (var i = 0; i < row.segs.length; i++) if (re.test(clean(row.segs[i].text).toLowerCase())) return i; return -1; };
+    var i;
+    if ((i = segIdx(/chairman/)) >= 0) return {k: 'chair', i: i};
+    if ((i = segIdx(/congregation\s+bible|bible\s+study/)) >= 0) return {k: 'cbs', i: i};
+    if (/concluding comments|opening comments/.test(t)) return {k: 'skip'};
+    for (var s = 0; s < row.segs.length; s++){
+      var st = clean(row.segs[s].text).replace(/^\s*\d{1,2}\s*[:.]\s*\d\d\s*/, '');
+      var m = st.match(/^\W{0,2}(\d{1,2})\s*[.,)]\s*(.+)/);
+      if (m){
+        var n = +m[1], title = m[2];
+        if (parts && parts.length){
+          var byN = parts.filter(function(p){ return p.n === n; })[0];
+          if (byN) return {k: 'p' + n, i: s};
+          if (/study/i.test(title)) return {k: 'cbs', i: s};
+        } else if (n >= 1 && n <= 9) return {k: 'p' + n, i: s};
+      }
+    }
+    if (parts && parts.length){
+      var best = null, bs = 0;
+      row.segs.forEach(function(sg, si){
+        parts.forEach(function(p){
+          var sc = titleScore(sg.text, p.title);
+          if (sc > bs){ bs = sc; best = {k: 'p' + p.n, i: si}; }
+        });
+      });
+      if (best && bs >= 0.6) return best;
+    }
+    if ((i = segIdx(/prayer/)) >= 0) return {k: state.partsSeen ? 'prayClose' : 'prayOpen', i: i};
+    if (/\b(student|assistant|conductor|reader)\b/.test(t)) return {k: 'more', i: segIdx(/student|assistant|conductor|reader/)};
+    return {k: 'other'};
+  }
+
+  /* rows -> { weeks: { id: {slot: name} }, order: [ids] } */
+  function parse(rs, opts){
+    opts = opts || {};
+    var partsFor = opts.partsFor || function(){ return null; };
+    var res = {weeks: {}, order: []}, id = null, state = null, last = null, lastY = 0;
+    function start(newId){
+      id = newId; state = {partsSeen: false, pending: null};
+      if (!res.weeks[id]){ res.weeks[id] = {}; res.order.push(id); }
+      last = null;
+    }
+    function put(k, v, row){
+      var w = res.weeks[id];
+      if (v){ if (!w[k]) w[k] = v; last = {k: k, y: row.y}; state.pending = null; }
+      else { state.pending = {k: k, y: row.y}; last = {k: k, y: row.y}; }
+    }
+    rs.forEach(function(row){
+      var wk = weekFromHeader(row.text, opts.refId);
+      if (wk) start(wk);
+      if (!id){ if (!opts.defaultId) return; start(opts.defaultId); }
+      var parts = partsFor(id);
+      var c = classify(row, parts, state);
+      if (c.k === 'skip' || c.k === 'other'){
+        /* a line holding only a name: it finishes the part just above it */
+        var nm = cleanName(row.text);
+        var gap = last ? (row.y - last.y) / row.h : 99;
+        if (!wk && nm && !/\d/.test(row.text) && gap < 3.2){
+          var k = state.pending ? state.pending.k : (last && /^(p[4-9]|cbs)$/.test(last.k) ? last.k : null);
+          if (k){
+            var w = res.weeks[id];
+            if (!w[k]) w[k] = nm; else if (w[k].indexOf('/') < 0 && w[k] !== nm) w[k] += ' / ' + nm;
+            state.pending = null; last = {k: k, y: row.y};
+          }
+        }
+        return;
+      }
+      if (c.k === 'more'){
+        var nm2 = nameFrom(row, c.i);
+        var k2 = state.pending ? state.pending.k : (last ? last.k : null);
+        if (k2 && nm2){ var w2 = res.weeks[id]; if (!w2[k2]) w2[k2] = nm2; state.pending = null; last = {k: k2, y: row.y}; }
+        return;
+      }
+      if (/^p\d/.test(c.k)) state.partsSeen = true;
+      put(c.k, nameFrom(row, c.i), row);
+    });
+    /* drop weeks where nothing was read */
+    res.order = res.order.filter(function(k){ return Object.keys(res.weeks[k]).length; });
+    return res;
+  }
+
+  return {rows: rows, parse: parse, weekFromHeader: weekFromHeader, cleanName: cleanName};
+})();
+if (typeof module !== 'undefined') module.exports = ASGCORE;
+
+(function(){
+  var A = window.MWAPP; if (!A) return;
+  var store = A.store, esc = A.esc, dbWeeks = A.dbWeeks;
+  var OCR = window.ASG_OCR || {
+    lib: 'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js',
+    workerPath: 'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/worker.min.js',
+    corePath: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@6.1.2',
+    langPath: 'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int'
+  };
+  var KEY = function(id){ return 'mw-assign-' + id; };
+  var ME = /\bLeon\b|\bMcDonald\b/i;
+  var MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  function get(id){ return store.get(KEY(id)) || {}; }
+  function e(s){ return esc(s == null ? '' : s); }
+  function fromId(id){ var d = new Date(+id.slice(0,4), +id.slice(5,7)-1, +id.slice(8,10)); return 'Week of ' + MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear(); }
+  function known(id){ return A.weeks.filter(function(w){ return w.id === id; })[0]; }
+  function partsOf(id){ var w = dbWeeks[id] || (A.cur && A.cur.id === id ? A.cur : null); return w && w.parts ? w.parts : null; }
+
+  /* ---------- show the names in the page ---------- */
+  function chip(label, name){
+    return '<p class="who' + (ME.test(name) ? ' me' : '') + '"><span class="who-l">' + e(label) + '</span><span class="who-n">' + e(name) + '</span></p>';
+  }
+  function after(el, html){ if (el) el.insertAdjacentHTML('afterend', html); }
+  window.asgPaint = function(){
+    if (!A.cur) return;
+    var a = get(A.cur.id), main = document.getElementById('main');
+    main.querySelectorAll('.who,.who-row').forEach(function(x){ x.remove(); });
+    (A.cur.parts || []).forEach(function(p){
+      var v = a['p' + p.n]; if (!v) return;
+      var el = document.getElementById('part-' + p.n); if (!el) return;
+      var two = v.indexOf('/') >= 0;
+      var label = /reading/i.test(p.kind || '') ? 'Student' : p.section === 'ministry' ? (two ? 'Student / Assistant' : 'Student') : 'Assigned';
+      after(el.querySelector('h3'), chip(label, v));
+    });
+    if (a.cbs) after(document.querySelector('#cbs h3'), chip(a.cbs.indexOf('/') >= 0 ? 'Conductor / Reader' : 'Conductor', a.cbs));
+    function row(items){
+      items = items.filter(function(x){ return x[1]; }); if (!items.length) return '';
+      return '<p class="who-row">' + items.map(function(x){ return '<span>' + e(x[0]) + ' <b' + (ME.test(x[1]) ? ' class="me"' : '') + '>' + e(x[1]) + '</b></span>'; }).join('') + '</p>';
+    }
+    var songs = main.querySelectorAll('p.song');
+    if (songs.length) after(songs[0], row([['Chairman', a.chair], ['Opening prayer', a.prayOpen]]));
+    if (songs.length > 1) after(songs[songs.length - 1], row([['Closing prayer', a.prayClose]]));
+    var b = document.getElementById('asgBtn');
+    if (b) b.textContent = Object.keys(a).length ? 'Assignments ✓' : 'Assignments';
+  };
+
+  /* ---------- the Assignments sheet ---------- */
+  var box = document.getElementById('asg'), wbox = document.getElementById('asgWeeks'), st = document.getElementById('asgSt');
+  var bar = document.getElementById('asgBar'), pick = document.getElementById('asgPick'), raw = document.getElementById('asgRaw');
+  function say(t, cls){ st.textContent = t; st.className = 'asg-st' + (cls ? ' ' + cls : ''); }
+  function slots(id){
+    var ps = partsOf(id), out = [['chair', 'Chairman'], ['prayOpen', 'Opening prayer']];
+    if (ps) ps.forEach(function(p){ out.push(['p' + p.n, p.n + '. ' + p.title]); });
+    else for (var n = 1; n <= 7; n++) out.push(['p' + n, 'Part ' + n]);
+    out.push(['cbs', 'Congregation Bible Study (conductor / reader)'], ['prayClose', 'Closing prayer']);
+    return out;
+  }
+  function weekHTML(id, vals, got){
+    var k = known(id);
+    var head = k ? k.dates : fromId(id);
+    var note = k ? '' : '<p class="asg-note">This week isn’t in the app yet. The names will show when it arrives.</p>';
+    return '<section class="asg-wk" data-id="' + e(id) + '"><h3>' + e(head) + '</h3>' + note +
+      slots(id).map(function(s){
+        var v = vals[s[0]] || '';
+        return '<label class="asg-f"><span>' + e(s[1]) + '</span><input data-k="' + e(s[0]) + '" value="' + e(v) + '" autocomplete="off" autocapitalize="words"' + (got && got[s[0]] ? ' class="got"' : '') + '></label>';
+      }).join('') + '</section>';
+  }
+  function open(){
+    if (!A.cur) return;
+    wbox.innerHTML = weekHTML(A.cur.id, get(A.cur.id));
+    raw.hidden = true; bar.hidden = true;
+    say('Pick a screenshot of the meeting schedule, or type the names below.');
+    box.hidden = false; document.body.style.overflow = 'hidden';
+  }
+  function close(){ box.hidden = true; document.body.style.overflow = ''; }
+  function save(){
+    var n = 0;
+    wbox.querySelectorAll('.asg-wk').forEach(function(sec){
+      var o = {};
+      sec.querySelectorAll('input[data-k]').forEach(function(i){ var v = i.value.replace(/\s+/g, ' ').trim(); if (v) o[i.dataset.k] = v; });
+      if (Object.keys(o).length) store.set(KEY(sec.dataset.id), o); else { try { localStorage.removeItem(KEY(sec.dataset.id)); } catch (x) {} }
+      n++;
+    });
+    close(); asgPaint();
+  }
+  function clearAll(){
+    if (!confirm('Clear the names for the week' + (wbox.querySelectorAll('.asg-wk').length > 1 ? 's' : '') + ' shown here?')) return;
+    wbox.querySelectorAll('input[data-k]').forEach(function(i){ i.value = ''; i.classList.remove('got'); });
+  }
+  box.addEventListener('click', function(ev){
+    if (ev.target === box) return close();
+    var b = ev.target.closest('[data-asg]'); if (!b) return;
+    var a = b.dataset.asg;
+    if (a === 'close') close(); else if (a === 'save') save(); else if (a === 'clear') clearAll();
+  });
+  document.addEventListener('keydown', function(ev){ if (ev.key === 'Escape' && !box.hidden) close(); });
+  document.addEventListener('click', function(ev){ if (ev.target.closest && ev.target.closest('#asgBtn')) open(); });
+
+  /* ---------- reading the screenshot ---------- */
+  var libP = null, workerP = null;
+  function lib(){
+    if (window.Tesseract) return Promise.resolve(window.Tesseract);
+    return libP || (libP = new Promise(function(res, rej){
+      var s = document.createElement('script'); s.src = OCR.lib; s.onload = function(){ res(window.Tesseract); };
+      s.onerror = function(){ libP = null; rej(new Error('lib')); }; document.head.appendChild(s);
+    }));
+  }
+  var progress = function(){};
+  function worker(){
+    return workerP || (workerP = lib().then(function(T){
+      return T.createWorker('eng', 1, {workerPath: OCR.workerPath, corePath: OCR.corePath, langPath: OCR.langPath,
+        logger: function(m){ progress(m); }});
+    }).catch(function(err){ workerP = null; throw err; }));
+  }
+  function loadImg(file){
+    return new Promise(function(res, rej){
+      var u = URL.createObjectURL(file), im = new Image();
+      im.onload = function(){ res(im); setTimeout(function(){ URL.revokeObjectURL(u); }, 2000); };
+      im.onerror = function(){ rej(new Error('img')); }; im.src = u;
+    });
+  }
+  /* sharpen the picture for reading: works for light or dark screenshots, and faint gray text */
+  function prep(im){
+    var w = im.naturalWidth, h = im.naturalHeight;
+    var sc = Math.max(1, Math.min(2.5, 1700 / w));
+    if (w * sc * h * sc > 16e6) sc = Math.sqrt(16e6 / (w * h));
+    var W = Math.round(w * sc), H = Math.round(h * sc);
+    var c = document.createElement('canvas'); c.width = W; c.height = H;
+    var x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, W, H);
+    var d = x.getImageData(0, 0, W, H), p = d.data, n = W * H, L = new Uint8Array(n), hist = new Uint32Array(256), i;
+    for (i = 0; i < n; i++){ var l = (p[i*4] * 77 + p[i*4+1] * 150 + p[i*4+2] * 29) >> 8; L[i] = l; hist[l]++; }
+    var half = n / 2, acc = 0, bg = 0; for (i = 0; i < 256; i++){ acc += hist[i]; if (acc >= half){ bg = i; break; } }
+    for (i = 0; i < n; i++){ var v = 255 - Math.min(255, Math.abs(L[i] - bg) * 255 / 28); p[i*4] = p[i*4+1] = p[i*4+2] = v; p[i*4+3] = 255; }
+    x.putImageData(d, 0, 0);
+    return c;
+  }
+  function words(data){
+    var out = [];
+    (data.blocks || []).forEach(function(b){ (b.paragraphs || []).forEach(function(pa){ (pa.lines || []).forEach(function(li){ (li.words || []).forEach(function(w){
+      out.push({text: w.text, x0: w.bbox.x0, y0: w.bbox.y0, x1: w.bbox.x1, y1: w.bbox.y1});
+    }); }); }); });
+    return out;
+  }
+  document.getElementById('asgFile').addEventListener('change', function(ev){
+    var f = ev.target.files && ev.target.files[0]; ev.target.value = '';
+    if (!f) return;
+    pick.classList.add('busy'); bar.hidden = false; bar.firstChild.style.width = '4%'; raw.hidden = true;
+    say(navigator.onLine === false ? 'Reading needs the internet the first time. Trying anyway…' : 'Getting the reader ready…');
+    progress = function(m){
+      if (m.status === 'recognizing text'){ bar.firstChild.style.width = (30 + m.progress * 70).toFixed(0) + '%'; say('Reading the schedule…'); }
+      else if (/load|initiali/.test(m.status || '')){ bar.firstChild.style.width = (4 + (m.progress || 0) * 26).toFixed(0) + '%'; }
+    };
+    var canvas;
+    loadImg(f).then(function(im){ canvas = prep(im); return worker(); })
+    .then(function(w){ return w.recognize(canvas, {}, {blocks: true}); })
+    .then(function(r){
+      var rs = ASGCORE.rows(words(r.data), canvas.width);
+      var res = ASGCORE.parse(rs, {partsFor: partsOf, refId: A.cur.id, defaultId: A.cur.id});
+      raw.querySelector('pre').textContent = rs.map(function(x){ return x.segs.map(function(s){ return s.text; }).join('   '); }).join('\n');
+      raw.hidden = false; bar.hidden = true;
+      if (!res.order.length){ say('I couldn’t match any parts in that picture. You can type the names below, or try a sharper screenshot.', 'warn'); return; }
+      /* weeks the picture covers, in date order; anything already saved fills the gaps */
+      var ids = res.order.slice().sort();
+      wbox.innerHTML = ids.map(function(id){
+        var old = get(id), got = res.weeks[id], vals = {};
+        Object.keys(old).forEach(function(k){ vals[k] = old[k]; });
+        Object.keys(got).forEach(function(k){ vals[k] = got[k]; });
+        return weekHTML(id, vals, got);
+      }).join('');
+      var cnt = ids.reduce(function(s, id){ return s + Object.keys(res.weeks[id]).length; }, 0);
+      say('Found ' + cnt + ' name' + (cnt === 1 ? '' : 's') + ' for ' + ids.length + ' week' + (ids.length === 1 ? '' : 's') + '. Check them (green boxes came from the picture), then tap Save names.', 'ok');
+    })
+    .catch(function(err){
+      bar.hidden = true;
+      say(String(err && err.message) === 'img' ? 'That file couldn’t be opened as a picture.' : 'The screenshot reader couldn’t load. Check the internet connection and try again.', 'warn');
+    })
+    .then(function(){ pick.classList.remove('busy'); });
+  });
+})();
+</script>
+<style>
 #swipeToast{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.96);z-index:98;background:rgba(43,58,66,.92);color:#fff;font:600 18px/1.3 system-ui,sans-serif;padding:14px 22px;border-radius:14px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;text-align:center}
 #swipeToast.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
 #swipeToast small{display:block;font-weight:500;font-size:14px;opacity:.8;margin-top:3px}
@@ -702,7 +1102,7 @@ main.swipeL{animation:swL .28s ease-out}main.swipeR{animation:swR .28s ease-out}
 /* swipe left or right anywhere on the page to change weeks (left = next week, right = previous week) */
 (function swipeWeek(){
   var sx=0,sy=0,st=0,ok=false,toastT=null;
-  var skip='input,textarea,select,[contenteditable="true"],.ed,#lb,.appbar';
+  var skip='input,textarea,select,[contenteditable="true"],.ed,#lb,#asg,.appbar';
   document.addEventListener('touchstart',function(e){
     ok=false;if(e.touches.length!==1)return;
     if(e.target.closest&&e.target.closest(skip))return;
