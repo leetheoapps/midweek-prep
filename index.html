@@ -796,6 +796,7 @@ var ASGCORE = (function(){
     s = clean(s)
       .replace(/\(\s*\d+\s*min\.?\s*\)?/gi, ' ')
       .replace(/\s*&\s*/g, ' / ')
+      .replace(/([a-z])\s+[8$%§]\s+(?=[A-Z])/g, '$1 / ')
       .replace(/\b\d{1,2}\s*[:.]\s*\d\d\s*(?:[AaPp]\.?\s?[Mm]\.?)?/g, ' ')
       .replace(/\b[AaPp]\.?[Mm]\b\.?/g, ' ')
       .replace(/\bsong\s*\d+\b/gi, ' ')
@@ -969,6 +970,9 @@ if (typeof module !== 'undefined') module.exports = ASGCORE;
       var label = /reading/i.test(p.kind || '') ? 'Student' : p.section === 'ministry' ? (two ? 'Student / Assistant' : 'Student') : 'Assigned';
       after(el.querySelector('h3'), chip(label, v));
     });
+    /* the Spiritual Gems button jumps to the comments box, below the part's heading, so show the name there too */
+    var gb = document.getElementById('gems');
+    if (gb && a.p2) gb.insertAdjacentHTML('afterbegin', chip('Spiritual Gems', a.p2));
     if (a.cbs) after(document.querySelector('#cbs h3'), chip(a.cbs.indexOf('/') >= 0 ? 'Conductor / Reader' : 'Conductor', a.cbs));
     function row(items){
       items = items.filter(function(x){ return x[1]; }); if (!items.length) return '';
