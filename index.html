@@ -225,7 +225,7 @@ const ansBox=(id,orig,cls='ans')=>{texts[id]=orig;return `<div class="abox" data
 const refPics=r=>{const L=[...String(r||'').matchAll(/Picture\s+([A-Z])\b/g)].map(m=>m[1]);if(!L.length)return[];const all=picsOf(cur);return L.map(l=>all.find(p=>new RegExp('^Picture '+l+'\\b').test(p.cap||''))).filter(Boolean)};
 /* the text of every scripture a question cites, from the NWT */
 const qVerses=(q,id)=>(Array.isArray(q.verses)?q.verses:[]).map((v,i)=>`<div class="qs"><span class="r">${esc(v.ref)}</span><p class="verse" data-hl="${esc('qs:'+id+':'+i)}">${esc(v.vv.map(([n,t],j)=>(j&&n-v.vv[j-1][0]>1?'… ':'')+(v.vv.length>1?n+' ':'')+t).join(' '))}</p></div>`).join('');
-const qa=(q,id)=>`<div class="q"><p class="qt" data-hl="${esc('q:'+id)}">${esc(q.q)}</p>${q.ref?`<p class="qr">${esc(q.ref)}</p>`:''}${q.verse?`<p class="verse" data-hl="${esc('qv:'+id)}">${esc(q.verse)}</p>`:''}${refPics(q.ref).map(x=>fig(x,'pic qp')).join('')}${qVerses(q,id)}${ansBox(id,q.answer)}${actions(id)}</div>`;
+const qa=(q,id)=>`<div class="q"><p class="qt" data-hl="${esc('q:'+id)}">${esc(q.q)}</p>${q.ref?`<p class="qr">${esc(q.ref)}</p>`:''}${q.verse&&!(Array.isArray(q.verses)&&q.verses.length)?`<p class="verse" data-hl="${esc('qv:'+id)}">${esc(q.verse)}</p>`:''}${refPics(q.ref).map(x=>fig(x,'pic qp')).join('')}${qVerses(q,id)}${ansBox(id,q.answer)}${actions(id)}</div>`;
 /* workbook pictures, built into this page so they show on the iPad */
 const PICS=(()=>{try{return JSON.parse(document.getElementById('embeddedPics').textContent)||{}}catch(e){return {}}})();
 /* newer weeks list their pictures in the week itself (web addresses on wol.jw.org); the iPad copy saves them for offline use */
