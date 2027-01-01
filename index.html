@@ -216,7 +216,11 @@ const $=id=>document.getElementById(id);
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let weeks=[],cur=null,done={},edits={},hlData={};
 let db=null,uid=null,saveTimer=null,saving=false,pending=false;
-const refs=a=>(a&&a.length)?`<p class="refs">${a.map(r=>`<span class="ref">${esc(r)}</span>`).join('<span class="sep">; </span>')}</p>`:'';
+/* Love People—Make Disciples: show each lesson's title beside its number */
+const LMD=['Interest in Others','Naturalness','Kindness','Humility','Tact','Boldness','Perseverance','Patience','Empathy','Commitment','Simplicity','Courage'];
+const LMDA={A:'Truths We Love to Teach',B:'Should You End the Conversation?',C:'How to Conduct Bible Studies Using “Enjoy Life Forever!”'};
+const escRef=r=>esc(r).replace(/\b((?:lmd|Love People(?:—Make Disciples)?),? lesson (\d+))(?!\d)/gi,(m,a,n)=>LMD[n-1]?`${a} <b>(${LMD[n-1]})</b>`:m).replace(/\b((?:lmd|Love People(?:—Make Disciples)?),? appendix ([A-C]))\b/gi,(m,a,x)=>`${a} <b>(${LMDA[x.toUpperCase()]})</b>`);
+const refs=a=>(a&&a.length)?`<p class="refs">${a.map(r=>`<span class="ref">${escRef(r)}</span>`).join('<span class="sep">; </span>')}</p>`:'';
 const texts={};
 const val=id=>edits[id]!=null?edits[id]:texts[id];
 const actions=id=>`<div class="row"><button class="copy" data-copy="${esc(id)}">Copy</button><button class="copy" data-edit="${esc(id)}">Edit</button><label class="done"><input type="checkbox" data-done="${esc(id)}" ${done[id]?'checked':''}> Ready</label><span class="edited" data-flag="${esc(id)}" ${edits[id]!=null?'':'hidden'}>Edited</span></div>`;
@@ -225,7 +229,7 @@ const ansBox=(id,orig,cls='ans')=>{texts[id]=orig;return `<div class="abox" data
 const refPics=r=>{const L=[...String(r||'').matchAll(/Picture\s+([A-Z])\b/g)].map(m=>m[1]);if(!L.length)return[];const all=picsOf(cur);return L.map(l=>all.find(p=>new RegExp('^Picture '+l+'\\b').test(p.cap||''))).filter(Boolean)};
 /* the text of every scripture a question cites, from the NWT */
 const qVerses=(q,id)=>(Array.isArray(q.verses)?q.verses:[]).map((v,i)=>`<div class="qs"><span class="r">${esc(v.ref)}</span><p class="verse" data-hl="${esc('qs:'+id+':'+i)}">${esc(v.vv.map(([n,t],j)=>(j&&n-v.vv[j-1][0]>1?'… ':'')+(v.vv.length>1?n+' ':'')+t).join(' '))}</p></div>`).join('');
-const qa=(q,id)=>`<div class="q"><p class="qt" data-hl="${esc('q:'+id)}">${esc(q.q)}</p>${q.ref?`<p class="qr">${esc(q.ref)}</p>`:''}${q.verse&&!(Array.isArray(q.verses)&&q.verses.length)?`<p class="verse" data-hl="${esc('qv:'+id)}">${esc(q.verse)}</p>`:''}${refPics(q.ref).map(x=>fig(x,'pic qp')).join('')}${qVerses(q,id)}${ansBox(id,q.answer)}${actions(id)}</div>`;
+const qa=(q,id)=>`<div class="q"><p class="qt" data-hl="${esc('q:'+id)}">${esc(q.q)}</p>${q.ref?`<p class="qr">${escRef(q.ref)}</p>`:''}${q.verse&&!(Array.isArray(q.verses)&&q.verses.length)?`<p class="verse" data-hl="${esc('qv:'+id)}">${esc(q.verse)}</p>`:''}${refPics(q.ref).map(x=>fig(x,'pic qp')).join('')}${qVerses(q,id)}${ansBox(id,q.answer)}${actions(id)}</div>`;
 /* workbook pictures, built into this page so they show on the iPad */
 const PICS=(()=>{try{return JSON.parse(document.getElementById('embeddedPics').textContent)||{}}catch(e){return {}}})();
 /* newer weeks list their pictures in the week itself (web addresses on wol.jw.org); the iPad copy saves them for offline use */
